@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),root=$('main'),dlg=$('dialog'),names={'G':'高中學測'},years=[115,114,113,112,111,110],books=Object.keys(DB),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),ids=books.flatMap(k=>DB[k].nums.map(n=>k+'_'+n)),book=id=>DB[id.split('_')[0]],number=id=>+id.split('_')[1],key=id=>book(id).a[number(id)],qid=id=>id.startsWith('數學110_')&&number(id)>13?String.fromCharCode(51+number(id)):number(id),title=id=>book(id).y+' 年 '+book(id).t+' · 第 '+qid(id)+' 題'
 const button=(t,c,cl='',dis=false)=>`<button data-c="${c}" class="${cl}" ${dis?'disabled':''}>${t}</button>`,pick=(t,c,on)=>button(t,c,on?'on':''),link=(s,url)=>url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${s} ↗</a>`:'',line='<div class="line"></div>',profile=n=>({n,hist:[],wrong:[],seen:[],d:null}),K='gsat-practice:'
-let db={i:0,p:[profile('本機')],large:false},u,g='G',year=115,t='國文',mode=10,skip=false,pg,view,session,zoom=false,current=0
+let db={i:0,p:[profile('本機')],large:false},u,g='G',year=115,t='國文',mode=10,skip=false,solved=false,pg,view,session,zoom=false,current=0
 try{db=JSON.parse(localStorage.getItem(K))||db}catch{}
 function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch{$('#warn').hidden=false}}
 function show(which,html,top=true){
@@ -12,7 +12,7 @@ function ask(s,act,label='確定'){dlg.innerHTML=`<h3>${s}</h3><div class="split
 const matchesYear=(d,x)=>d.t===x&&(!year||d.y===year)
 function subjects(){return [...new Set(books.filter(k=>DB[k].g==g&&(!year||year==DB[k].y)).map(k=>DB[k].t))].sort((a,b)=>'國文國綜英語閱讀英語聽力英文數學數學A數學B社會自然寫作國寫商管專一'.indexOf(a)-'國文國綜英語閱讀英語聽力英文數學數學A數學B社會自然寫作國寫商管專一'.indexOf(b))}
 const matches=d=>d.g==g&&(!year||d.y==year)&&d.t==t
-const pool=()=>ids.filter(id=>matches(book(id))&&!(skip&&book(id).fig.includes(number(id))))
+const pool=()=>ids.filter(id=>matches(book(id))&&(!solved||book(id).solved.includes(number(id)))&&!(skip&&book(id).fig.includes(number(id))))
 const fresh=()=>pool().filter(i=>!u.seen.includes(i))
 function home(top=true){
  const ss=subjects();if(!ss.includes(t))t=ss[0]
@@ -25,9 +25,9 @@ function home(top=true){
  <div class="label">年度</div><div class="chips">${[...years,0].map(y=>pick(y?y+' 年':'跨年混合','year:'+y,year==y)).join('')}</div>
  ${g!='B'?`<div class="label">科目</div><div class="chips">${ss.filter(x=>year||!['國寫','寫作'].includes(x)).map(x=>pick(x+' '+(books.filter(k=>matchesYear(DB[k],x)).reduce((n,k)=>n+DB[k].nums.length,0)||'自評'),'subject:'+x,t==x)).join('')}</div>`:''}
  ${manual?'':`<div class="label">練習方式</div><div class="chips">${[5,10,20,...(year?[0]:[])].map(v=>pick(v?'隨機 '+v+' 題':'全卷依序','mode:'+v,v==mode)).join('')}</div>`}
- ${!manual?`<label class="inline snug"><input type="checkbox" id="skip" ${skip?'checked':''}>略過圖表題（自動辨識）</label>`:''}
- <p class="sub snug">${manual?'請先在紙上完成，依評分規準自評。':mode?'本輪還有 '+left.length+' 題。抽過的題目不重複，剩餘不足時只出剩下的題目。':'依序練習可自動批改的題目。非選題可開啟完整題本自評。'}</p>
- ${button(manual?'開啟寫作題本 →':mode&&!left.length?'重開本輪練習':'開始練習 · '+(mode?Math.min(left.length,mode):n)+' 題 →',manual?'read:'+bk:mode&&!left.length?'reset':'start','wide go main')}
+ ${!manual?`<label class="inline snug"><input type="checkbox" id="skip" ${skip?'checked':''}>略過圖表題（自動辨識）</label><label class="inline snug"><input type="checkbox" id="solved" ${solved?'checked':''}>只練有解題說明的題目（${ids.filter(id=>matches(book(id))&&book(id).solved.includes(number(id))).length} 題）</label>`:''}
+ <p class="sub snug">${manual?'可在作答欄練習，依官方資料自評。':mode?'本輪還有 '+left.length+' 題。抽過的題目不重複，剩餘不足時只出剩下的題目。':'依序練習可自動批改的題目。非選題可開啟完整題本自評。'}</p>
+ ${!manual&&!n?'<p class="warn">這個篩選條件沒有題目，請取消勾選或更換科目。</p>':button(manual?'開啟寫作題本 →':mode&&!left.length?'重開本輪練習':'開始練習 · '+(mode?Math.min(left.length,mode):n)+' 題 →',manual?'read:'+bk:mode&&!left.length?'reset':'start','wide go main')}
  ${year?`<div class="row snug info">${button('完整題本與評分資料','read:'+bk,'flat thin')}${link('官方試題',d.url)}</div>`:''}
  </div>
  <aside class="stack side"><section class="card"><div class="row"><h3>本區練習紀錄</h3>${button('查看 →','logs','flat thin')}</div><div class="stat"><div class="ring" style="--p:${total?correct/total*100:0}%"><div><b>${total?Math.round(correct/total*100)+'%':'—'}</b><small>答對率</small></div></div><div>已完成 <b>${done.length}</b> 回<br>已練 <b>${seen}</b> 題</div></div>${button('重練本區錯題（'+wrong.length+'）','retry','wide',!wrong.length)}</section>
@@ -94,7 +94,11 @@ function choices(id){
  let d=book(id),n=number(id)
  if(g==='C')return 'ABCD'
  if(d.t.startsWith('數學'))return '12345'
- if(d.t==='英文')return n===49&&d.y>110?'ABCDEFGHIJ'.slice(0,({111:6,112:8,113:6,114:10,115:6})[d.y]):'ABCDEFGHIJ'
+ if(d.t==='英文'){
+ if(d.y===110)return n>=31&&n<=40?'ABCDEFGHIJ':'ABCD'
+ if(n===49)return 'ABCDEFGHIJ'.slice(0,({111:6,112:8,113:6,114:10,115:6})[d.y])
+ return n>=21&&n<=30?'ABCDEFGHIJ':n>=31&&n<=34?'ABCDE':'ABCD'
+ }
  return d.t==='自然'&&d.y===112&&[6,8].includes(n)?'ABCDEF':'ABCDE'
 }
 function part(h,id){
@@ -171,7 +175,7 @@ function logs(err=false){
 document.addEventListener('input',e=>{
  if(e.target.id=='digits'){const s=e.target.value.normalize('NFKC').replace(/[−–]/g,'-').replace(/[^0-9-]/g,'');e.target.value=s;mark(s)}
 })
-document.addEventListener('change',e=>{if(e.target.id=='pg')turn(+e.target.value);if(e.target.id=='skip'){skip=e.target.checked;home(false)}})
+document.addEventListener('change',e=>{if(e.target.id=='pg')turn(+e.target.value);if(e.target.id=='solved'){solved=e.target.checked;home(false)}if(e.target.id=='skip'){skip=e.target.checked;home(false)}})
 function turn(n){if(view=='read')readBook(openK,n);else question(n,false)}
 document.addEventListener('click',async e=>{
  let el=e.target.closest('[data-c]');if(!el||el.disabled)return
@@ -183,13 +187,13 @@ document.addEventListener('click',async e=>{
  if(c==='resume')need=u.d.list
  if(c==='past')need=u.hist[+x].list
  if(c==='look')need=u.hist.find(h=>h.list.includes(x)).list
- if(need.length&&!await ensure(need.map(id=>id.split('_')[0])))return
+ if(loading)return; if(need.length&&!await ensure(need.map(id=>id.split('_')[0])))return
  switch(c){
  case 'home':return home()
  case 'large':db.large=!db.large;document.body.classList.toggle('large',db.large);$('#size').textContent=db.large?'標準字':'大字版';save();if(view=='quiz')question(pg==book(h.list[current]).p[number(h.list[current])]?null:pg,false);return
  case 'group':g=x;mode=10;t=subjects()[0];break
- case 'year':year=+x;if(!year&&['國寫','寫作'].includes(t))t=subjects()[0];break
- case 'subject':t=x;break
+ case 'year':solved=false;year=+x;if(!year&&['國寫','寫作'].includes(t))t=subjects()[0];break
+ case 'subject':solved=false;t=x;break
  case 'mode':mode=+x;break
  case 'reset':return begin('again')
  case 'start':case 'retry':return begin(c)
