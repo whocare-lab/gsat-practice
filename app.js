@@ -113,6 +113,11 @@ function tips(id){
  if(e?.goal)out+='<b>評量目標</b><p>'+esc(e.goal)+'</p>'
  if(e?.steps)out+='<b>AI 整理，非官方解析</b><p>'+esc(e.steps)+'</p>'
  else out+='<b>解析整理中</b>'
+ if(d.g==='C'&&!(d.y==114&&d.t==='國文'&&n==4)){
+ const slug={'國文':'chinese','自然':'science','社會':'social'}[d.t]
+ out+='<p><a target="_blank" rel="noopener noreferrer" href="https://youbei.tw/exam/'+d.y+'/'+slug+'/'+n+'">有備｜看第 '+n+' 題詳解 ↗</a><br>外站參考，需連網，本站未逐題審核。計分依官方答案。</p>'
+ }
+ if(d.g==='G')out+='<p><a target="_blank" rel="noopener noreferrer" href="https://student.104.com.tw/hs/file/">104 落點分析｜查找 '+d.y+' 年'+esc(d.t)+'試題解析 ↗</a><br>外站需登入，請依年度與科目查閱。本站未審核外站內容。</p>'
  if(multiQ(id)){
  let best=key(id).split('|').sort((x,y)=>[...opts].filter(c=>x.includes(c)!==a.includes(c)).length-[...opts].filter(c=>y.includes(c)!==a.includes(c)).length)[0]
  let extra=[...a].filter(c=>!best.includes(c)),missing=[...best].filter(c=>!a.includes(c))
